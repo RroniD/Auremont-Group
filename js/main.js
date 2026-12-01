@@ -95,18 +95,28 @@
 
   /* ---------- Kosovo stages ---------- */
   const K = window.KOSOVO;
+  // the circle-to-Kosovo morph takes a moment to build; it is prepared once, while the page is idle after the intro
+  let morphFn = null;
+  const morphAt = t => (morphFn || (morphFn = flubber.interpolate(K.circle, K.path, { maxSegmentLength: 6 })))(t);
+  const prepareMorph = () => { if (K && window.flubber && !morphFn) morphAt(0.5); };
+  // outline of Kosovo for hit tests, and its bounds in the 1000 x 1000 drawing
+  let KP = null, KB = null, hitCtx = null;
+  if (K) {
+    const n = K.path.match(/-?\d+(?:\.\d+)?/g).map(Number), xs = [], ys = [];
+    for (let i = 0; i + 1 < n.length; i += 2) { xs.push(n[i]); ys.push(n[i + 1]); }
+    KB = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    try { KP = new Path2D(K.path); hitCtx = document.createElement('canvas').getContext('2d'); } catch (e) { KP = null; }
+  }
+  const stageResizers = [];
   function Stage(sec, mode) {
     const sticky = $('.stage__sticky', sec), svg = $('.stage__svg', sec);
     const shape = $('.stage__shape', sec), fill = $('.stage__fill', sec), gridP = $('.stage__grid', sec);
     const pinsG = $('.stage__pins', sec), cover = $('.stage__cover', sec);
     const disp = $('feDisplacementMap', sec), filterId = $('filter', sec).id;
     const textL = $('.stage__text--l', sec), textR = $('.stage__text--r', sec);
-    // the circle-to-Kosovo morph is built the first time it is needed, not at page load
-    let morphFn = null;
-    const morphAt = t => (morphFn || (morphFn = flubber.interpolate(K.circle, K.path, { maxSegmentLength: 6 })))(t);
     const F = { x: 330, y: 470 }; // zoom focus, between Peja and the centre
     const NS = 'http://www.w3.org/2000/svg';
-    let W = 0, H = 0, sb = 1, last = -1, cityEls = [];
+    let W = 0, H = 0, sb = 1, CY = 0, last = -1, cityEls = [];
 
     function buildPins() {
       pinsG.textContent = '';
@@ -140,10 +150,45 @@
       if (last >= 0) { const p = last; last = -1; render(p); }
     }
 
+    // On short screens (small phones, phones held sideways) the map can run into the texts above and below it
+    // or under the menu bar. Only then is it moved into the free space between them, and made smaller if needed.
+    function fit() {
+      CY = H / 2;
+      if (W >= 900 || !KP) return;
+      const sr = sticky.getBoundingClientRect();
+      const mapL = W / 2 + (KB.x0 - 500) * sb, mapR = W / 2 + (KB.x1 - 500) * sb;
+      const boxes = [];
+      [textL, textR].forEach(t => {
+        const keep = t.style.transform; t.style.transform = 'none';
+        $$('p, h2', t).forEach(e => {
+          const r = e.getBoundingClientRect();
+          if (r.height && r.right - sr.left > mapL && r.left - sr.left < mapR) boxes.push({ l: r.left - sr.left, r: r.right - sr.left, t: r.top - sr.top, b: r.bottom - sr.top });
+        });
+        t.style.transform = keep;
+      });
+      const pill = $('.nav__pill');
+      if (pill) boxes.push({ l: 0, r: W, t: -H, b: pill.getBoundingClientRect().bottom });
+      const inMap = (x, y) => hitCtx.isPointInPath(KP, (x - W / 2) / sb + 500, (y - CY) / sb + 500);
+      const hits = boxes.some(bx => {
+        const t = Math.max(bx.t - 8, CY + (KB.y0 - 500) * sb), b = Math.min(bx.b + 8, CY + (KB.y1 - 500) * sb);
+        for (let y = t; y <= b; y += 5) for (let x = Math.max(bx.l - 8, mapL); x <= Math.min(bx.r + 8, mapR); x += 5) if (inMap(x, y)) return true;
+        return false;
+      });
+      if (!hits) return;
+      let top = 0, bottom = H;
+      boxes.forEach(bx => { if ((bx.t + bx.b) / 2 < H / 2) top = Math.max(top, bx.b); else bottom = Math.min(bottom, bx.t); });
+      top += 12; bottom -= 12;
+      sb = Math.max(0.05, Math.min(sb, (bottom - top) / (KB.y1 - KB.y0)));
+      CY = (top + bottom) / 2 - ((KB.y0 + KB.y1) / 2 - 500) * sb;
+    }
+
     function resize() {
       W = sticky.clientWidth; H = sticky.clientHeight;
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      // the drawing can reach below the sticky frame, so phones whose address bar hides show no gap at the bottom
+      const SH = Math.max(H, Math.round(svg.getBoundingClientRect().height));
+      svg.setAttribute('viewBox', `0 0 ${W} ${SH}`);
       sb = (W < 700 ? Math.min(W * 1.0, H * 0.55) : Math.min(W * 0.5, H * 0.74)) / 1000;
+      fit();
       const p = last; last = -1; render(p < 0 ? 0 : p);
     }
 
@@ -174,7 +219,7 @@
       const d = morph <= 0.001 ? K.circle : morph >= 0.999 ? K.path : morphAt(morph);
       fill.setAttribute('d', d); gridP.setAttribute('d', d);
       const s = Math.max(sb * k, 0.00001);
-      const cx = W / 2 + (F.x - 500) * s, cy = H * 0.5 + (F.y - 500) * s;
+      const cx = W / 2 + (F.x - 500) * s, cy = CY + (F.y - 500) * s;
       shape.setAttribute('transform', `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${(s * z).toFixed(5)}) translate(${-F.x} ${-F.y})`);
       if (ink > 0.6) { shape.setAttribute('filter', `url(#${filterId})`); disp.setAttribute('scale', ink.toFixed(1)); }
       else shape.removeAttribute('filter');
@@ -196,7 +241,8 @@
     buildPins();
     resize();
     window.addEventListener('resize', resize);
-    listeners.push(buildPins);
+    stageResizers.push(resize);
+    listeners.push(() => { buildPins(); resize(); });
     ScrollTrigger.create({ trigger: sec, start: 'top top', end: 'bottom bottom', onUpdate: self => render(self.progress), onRefresh: self => render(self.progress) });
   }
   if (K && window.flubber) {
@@ -313,25 +359,46 @@
   }
 
   const lb = $('.lb'), lbImg = $('.lb__img'), lbCount = $('.lb__count');
-  let lbIndex = 0;
+  let lbIndex = 0, lbToken = 0;
+  const fullSrc = i => { const im = $('img', shots[(i + shots.length) % shots.length]); return im.dataset.full || im.currentSrc || im.src; };
+  // resolves once the photo is downloaded and decoded, so it never appears half loaded
+  const preload = url => {
+    const im = new Image(); im.src = url;
+    const done = im.decode ? im.decode() : new Promise((ok, fail) => { im.onload = ok; im.onerror = fail; });
+    return done.catch(() => {});
+  };
   function showShot(i, dir) {
     lbIndex = (i + shots.length) % shots.length;
-    const src = $('img', shots[lbIndex]);
-    const swap = () => {
-      lbImg.src = src.dataset.full || src.currentSrc || src.src; lbImg.alt = src.alt;
-      lbCount.textContent = `${String(lbIndex + 1).padStart(2, '0')} / ${String(shots.length).padStart(2, '0')}`;
-    };
-    if (!dir || reduce) { swap(); return; }
-    gsap.timeline()
-      .to(lbImg, { x: -dir * 40, opacity: 0, duration: 0.18, ease: 'power2.in' })
-      .add(swap)
-      .fromTo(lbImg, { x: dir * 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'power3.out' });
+    const img = $('img', shots[lbIndex]), url = fullSrc(lbIndex), token = ++lbToken;
+    lbCount.textContent = `${String(lbIndex + 1).padStart(2, '0')} / ${String(shots.length).padStart(2, '0')}`;
+    const loaded = preload(url);
+    const swap = () => { lbImg.src = url; lbImg.alt = img.alt; };
+    const next = () => { preload(fullSrc(lbIndex + 1)); preload(fullSrc(lbIndex - 1)); };
+    gsap.killTweensOf(lbImg);
+    if (reduce) { loaded.then(() => { if (token === lbToken) { swap(); gsap.set(lbImg, { opacity: 1 }); next(); } }); return; }
+    if (!dir) {
+      loaded.then(() => {
+        if (token !== lbToken) return;
+        swap();
+        gsap.fromTo(lbImg, { scale: 0.94, opacity: 0, x: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'power3.out' });
+        next();
+      });
+      return;
+    }
+    const out = gsap.to(lbImg, { x: -dir * 40, opacity: 0, duration: 0.18, ease: 'power2.in' });
+    Promise.all([loaded, out.then()]).then(() => {
+      if (token !== lbToken) return;
+      swap();
+      gsap.fromTo(lbImg, { x: dir * 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: 'power3.out' });
+      next();
+    });
   }
   function openLb(i) {
+    gsap.killTweensOf(lbImg);
+    gsap.set(lbImg, { opacity: 0 });   // hide the photo from the last visit until the new one is ready
     showShot(i);
     if (lb.showModal) lb.showModal(); else lb.setAttribute('open', '');
     lenis && lenis.stop();
-    if (!reduce) gsap.fromTo(lbImg, { scale: 0.94, opacity: 0, x: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'power3.out' });
   }
   const closeLb = () => {
     if (lb.close) lb.close();
@@ -442,6 +509,7 @@
       lenis && lenis.start();
       ScrollTrigger.refresh();
       ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(ev => window.removeEventListener(ev, skip));
+      if (window.requestIdleCallback) requestIdleCallback(prepareMorph, { timeout: 3000 }); else setTimeout(prepareMorph, 1200);
     }
     function skip() { tl.timeScale(5); if (flyTl) flyTl.timeScale(3); }
     if (reduce || !intro) { finish(); return; }
@@ -475,6 +543,6 @@
   }
 
   applyLang(lang);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => ScrollTrigger.refresh());
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { stageResizers.forEach(f => f()); ScrollTrigger.refresh(); });
   runIntro();
 })();
