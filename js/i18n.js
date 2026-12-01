@@ -11,6 +11,13 @@ window.I18N = {
 
     'hero.title': 'Ndërtojmë infrastrukturën e Kosovës që nga viti <em>1990</em>.',
     'hero.cue': 'Lëvizni poshtë',
+    'hero.s1': '35+',
+    'hero.s1l': 'vjet përvojë',
+    'hero.s2': '7',
+    'hero.s2l': 'fusha pune',
+    'hero.s3': 'Pejë',
+    'hero.s3l': 'selia',
+    'hero.cta': 'Na kontaktoni',
 
     'ks.eyebrow': 'Selia · Pejë',
     'ks.l': 'Me seli në Pejë, me projekte në të gjithë Kosovën.',
@@ -129,6 +136,13 @@ window.I18N = {
 
     'hero.title': 'Building Kosovo’s infrastructure since <em>1990</em>.',
     'hero.cue': 'Scroll down',
+    'hero.s1': '35+',
+    'hero.s1l': 'years active',
+    'hero.s2': '7',
+    'hero.s2l': 'services',
+    'hero.s3': 'Peja',
+    'hero.s3l': 'head office',
+    'hero.cta': 'Get in touch',
 
     'ks.eyebrow': 'Head office · Peja',
     'ks.l': 'Based in Peja, with projects across Kosovo.',

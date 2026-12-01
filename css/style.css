@@ -211,6 +211,26 @@ main, .foot { position: relative; z-index: 1; }
   text-wrap: balance;
 }
 .hero__title em { font-style: normal; color: var(--yellow); }
+/* key facts and a contact button fill the empty right side of the hero on wide screens.
+   The block is placed on top of the layout, so the headline keeps exactly the same size and line breaks. */
+.hero__side { display: none; }
+@media (min-width: 1000px) {
+  .hero__side {
+    position: absolute; right: var(--gut-r); bottom: calc(clamp(100px, 13vh, 140px) + env(safe-area-inset-bottom, 0px));
+    display: grid; gap: clamp(22px, 3.2vh, 34px); justify-items: start; width: clamp(300px, 24vw, 400px);
+  }
+}
+.hero__stats {
+  display: flex; justify-content: space-between; gap: 14px; margin: 0; width: 100%;
+  border-top: 1px solid rgba(255, 255, 255, .22); padding-top: 18px;
+}
+.hero__stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 10px; min-width: 0; }
+.hero__stats dd {
+  margin: 0; font-family: var(--f-disp); font-stretch: 125%; font-weight: 800; text-transform: uppercase;
+  font-size: clamp(26px, 2.3vw, 40px); line-height: 1; letter-spacing: -.02em; color: var(--white);
+}
+.hero__stats dt { font-family: var(--f-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: rgba(255, 255, 255, .62); }
+.hero__btn { text-decoration: none; }
 .hero__cue {
   position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); margin-left: -26px;
   width: 52px; height: 52px; border-radius: 50%; color: var(--yellow);

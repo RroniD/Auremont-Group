@@ -11,10 +11,14 @@
   const html = document.documentElement;
   const YELLOW = '#FFC21A', PAPER = '#EEECE6';
 
+  // a refresh always starts from the top, where the intro belongs (the browser and ScrollTrigger would both restore the old position)
+  const navEntry = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+  if (navEntry && navEntry.type === 'reload' && location.hash) history.replaceState(null, '', location.pathname + location.search);
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
 
   gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.clearScrollMemory('manual');
 
   /* ---------- Smooth scrolling ---------- */
   let lenis = null;
@@ -116,7 +120,7 @@
     const textL = $('.stage__text--l', sec), textR = $('.stage__text--r', sec);
     const F = { x: 330, y: 470 }; // zoom focus, between Peja and the centre
     const NS = 'http://www.w3.org/2000/svg';
-    let W = 0, H = 0, sb = 1, CY = 0, last = -1, cityEls = [];
+    let W = 0, H = 0, sb = 1, CY = 0, last = -1, cityEls = [], shapeVis = '';
 
     function buildPins() {
       pinsG.textContent = '';
@@ -187,6 +191,8 @@
       // the drawing can reach below the sticky frame, so phones whose address bar hides show no gap at the bottom
       const SH = Math.max(H, Math.round(svg.getBoundingClientRect().height));
       svg.setAttribute('viewBox', `0 0 ${W} ${SH}`);
+      // the cover reaches a few pixels past every edge, so no sliver of the map shows at the frame's edges
+      cover.setAttribute('x', -4); cover.setAttribute('y', -4); cover.setAttribute('width', W + 8); cover.setAttribute('height', SH + 8);
       sb = (W < 700 ? Math.min(W * 1.0, H * 0.55) : Math.min(W * 0.5, H * 0.74)) / 1000;
       fit();
       const p = last; last = -1; render(p < 0 ? 0 : p);
@@ -224,6 +230,9 @@
       if (ink > 0.6) { shape.setAttribute('filter', `url(#${filterId})`); disp.setAttribute('scale', ink.toFixed(1)); }
       else shape.removeAttribute('filter');
       cover.setAttribute('opacity', cov.toFixed(3));
+      // under a fully opaque cover the map is not drawn at all, so its colour cannot show along the frame's edge
+      const vis = cov > 0.999 ? 'hidden' : 'visible';
+      if (vis !== shapeVis) { shapeVis = vis; shape.setAttribute('visibility', vis); }
       pinsG.setAttribute('opacity', pinsA.toFixed(3));
       if (pinsA > 0) {
         cityEls.forEach((c, i) => {
@@ -498,7 +507,7 @@
     const intro = $('.intro'), bm = $('.intro__mark'), bw = $('.intro__word');
     const nav = $('.nav'), nb = $('.nav__brand'), nm = $('.nav__mark'), nw = $('.nav__word'), nbg = $('.nav__bg');
     const links = $$('.nav__links a, .nav__burger'), langEl = $('.lang');
-    const heroBits = $$('.hero__title, .hero__cue');
+    const heroBits = $$('.hero__title, .hero__cue, .hero__side');
     let finished = false, flyTl = null;
     function finish() {
       if (finished) return; finished = true;
@@ -531,6 +540,7 @@
         .to(links, { opacity: 1, y: 0, stagger: 0.05, duration: 0.6, ease: 'power3.out' }, 0.9)
         .to(langEl, { opacity: 1, duration: 0.6 }, 0.95)
         .fromTo('.hero__title', { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, 0.55)
+        .fromTo('.hero__side', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, 0.8)
         .fromTo('.hero__cue', { opacity: 0 }, { opacity: 1, duration: 0.8 }, 1.05);
     }
     const tl = gsap.timeline();
@@ -540,6 +550,8 @@
       .add(fly, '+=0.15');
     ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(ev => window.addEventListener(ev, skip, { passive: true }));
     setTimeout(finish, 8000);
+    // some browsers still jump back to the old position when loading ends; while the intro runs, the page stays at the top
+    if (!location.hash) addEventListener('load', () => { if (!finished) { window.scrollTo(0, 0); lenis && lenis.scrollTo(0, { immediate: true, force: true }); } }, { once: true });
   }
 
   applyLang(lang);

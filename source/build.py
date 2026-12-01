@@ -148,7 +148,7 @@ def langnav(page, lang, root):
 consent_tpl = open(os.path.join(HERE, 'partials', 'consent.html'), encoding='utf-8').read()
 
 # sets the 'js' / 'is-intro' classes before the first paint; allowed by its hash in the CSP
-BOOT_JS = "(function(d){d.classList.add('js');if(d.getAttribute('data-page')==='home')d.classList.add('is-intro')})(document.documentElement)"
+BOOT_JS = "(function(d){d.classList.add('js');if(d.getAttribute('data-page')==='home'){d.classList.add('is-intro');if('scrollRestoration'in history)history.scrollRestoration='manual'}})(document.documentElement)"
 BOOT = '<script>' + BOOT_JS + '</script>'
 BOOT_HASH = "'sha256-" + base64.b64encode(hashlib.sha256(BOOT_JS.encode()).digest()).decode() + "'"
 
